@@ -207,6 +207,7 @@ function cgListo(j,r){
  var a=j.params.id?alumno(j.params.id):null;
  if(a&&j.acc==='cambioGrupo'&&r&&r.grupo)a[2]=r.grupo;
  if(a&&j.acc==='baja')a[3]='Salió';
+ if(j.acc==='cambioGrupo'||j.acc==='baja'||j.acc==='justificativo')refrescoPuntual({alumnos:j.params.id,grupos:(r&&r.grupo)||''});
  var c=document.createElement('div');c.className='ci cig';
  c.innerHTML='<b>✅ '+esc(j.txt)+': ya se guardó</b>'+
   (j.acc==='cambioGrupo'&&r&&r.grupo?' · pasó a '+esc(r.grupo)+'<div class="ayuda">Sumalo al grupo de WhatsApp nuevo.</div>':'')+
@@ -227,7 +228,7 @@ setTimeout(function(){cgPintar();cgCorrer();},3500);
 
 // ---------- INICIO ----------
 function inicio(desdeHist){if(!desdeHist)HIST=[];NAV++;sbMarca('');el('volver').style.display='none';msg('');window.scrollTo(0,0);ACTUAL=null;
- el('app').innerHTML='<div id="avisoNuevos"></div><div id="avisosCal"></div>'+
+ el('app').innerHTML='<div id="avisoNuevos"></div><div id="avisosCal"></div><div id="actBanner"></div>'+
   '<div class="card" style="padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="bAct" style="width:auto;margin:0;padding:10px 16px;background:#00838f" onclick="actualizarCambios()">🔄 Actualizar cambios</button>'+
   '<span class="ayuda" id="actTxt" style="flex:1;min-width:160px"></span></div><div class="botones">'+
   '<button class="bgrande" style="background:#1f4e79" onclick="buscarPerfil()">👤 Perfil del alumno<small>Asistencia, notas, seguimiento · informe para padres</small></button>'+
@@ -243,19 +244,50 @@ function inicio(desdeHist){if(!desdeHist)HIST=[];NAV++;sbMarca('');el('volver').
   '<button class="bgrande" style="background:#455a64" onclick="baja()">🚪 Salió del grupo<small>Cuando un alumno deja el cursillo</small></button>'+
   '<button class="bgrande" style="background:#00695c" onclick="linksListas()">🔗 Links de listas y notas<small>Lista semanal y carga de notas de un grupo: abrir o copiar el link</small></button>'+
   '<button class="bgrande" style="background:#37474f" onclick="cargasSemana()">📒 Cargas de la semana<small>Observaciones, contactos, justificativos… de sábado a viernes</small></button>'+
-  '</div><div class="ayuda" style="text-align:center;margin-top:16px">'+LISTA.length+' alumnos · datos del CSA (se actualizan solos cada hora, o tocá Actualizar cambios)</div>';pintarAvisos();pintarNuevos();actVer();}
-// 🔄 Actualizar cambios: corre ya la actualización del CSA (justificativos, listas, asistencia, notas)
+  '</div><div class="ayuda" style="text-align:center;margin-top:16px">'+LISTA.length+' alumnos · datos del CSA (se actualizan solos cada hora de 8 a 19 h; la completa corre a las 6 y a las 13 h)</div>';pintarAvisos();pintarNuevos();actVer();}
+// 🔄 Actualizar cambios (3v): actualización "del día" = solo las listas de los grupos que tienen clase hoy (NO la completa; esa corre sola a las 6 y a las 13 h)
 var ACT_ULT=0,ACT_BUS=false;
 function actHace(t){if(!t)return 'sin dato';var m=Math.round((Date.now()-t)/60000);return m<1?'recién':m<60?'hace '+m+' min':'hace '+Math.round(m/60)+' h';}
-function actVer(){pedir('actUlt',{},function(d){ACT_ULT=d.ult||0;var e=el('actTxt');if(e)e.textContent='Última actualización: '+actHace(ACT_ULT);},function(){});}
+function actVer(){
+ pedir('actEstado',{},function(d){ACT_ULT=d.ult||0;var e=el('actTxt');if(e&&!ACT_BUS)e.textContent='Última actualización: '+actHace(ACT_ULT);
+   var bn=el('actBanner');if(!bn)return;
+   if(d.enCurso)bn.innerHTML='<div class="card" style="background:#e3f2fd;padding:10px 12px">⏳ <b>Actualización completa en marcha</b> · etapa '+d.etapa+' de 4 ('+esc(d.etapaTxt)+'). Los datos de hoy pueden estar a medias unos minutos.</div>';
+   else if(d.fallo)bn.innerHTML='<div class="card" style="background:#fdecea;border:2px solid #c62828;padding:10px 12px">🛑 <b>La actualización completa de hoy tuvo un problema</b><div class="ayuda">'+esc(d.fallo)+'</div><div class="ayuda">Avisale a Fran. Mientras tanto, lo del día sigue funcionando.</div></div>';
+   else if(d.atrasada)bn.innerHTML='<div class="card" style="background:#fdecea;border:2px solid #c62828;padding:10px 12px">🛑 <b>Hoy todavía no se hizo la actualización completa</b><div class="ayuda">Se reintenta sola cada hora. Si pasa más de 1 hora, avisale a Fran.</div></div>';
+   else bn.innerHTML='';},
+  function(){pedir('actUlt',{},function(d){ACT_ULT=d.ult||0;var e=el('actTxt');if(e&&!ACT_BUS)e.textContent='Última actualización: '+actHace(ACT_ULT);},function(){});});}
 function actualizarCambios(){if(ACT_BUS)return;ACT_BUS=true;var b=el('bAct'),t=el('actTxt');
- if(b){b.disabled=true;b.textContent='⏳ Actualizando…';}if(t)t.textContent='Puede tardar 1 o 2 minutos. No cierres la pantalla.';
+ if(b){b.disabled=true;b.textContent='⏳ Actualizando…';}if(t)t.textContent='Actualiza solo los grupos con clase hoy. Puede tardar 2 o 3 minutos. No cierres la pantalla.';
  function fin(){ACT_BUS=false;var b2=el('bAct');if(b2){b2.disabled=false;b2.textContent='🔄 Actualizar cambios';}}
  pedir('actualizar',{},function(d){fin();ACT_ULT=d.ult||Date.now();var t2=el('actTxt');
    if(d.ocupado){if(t2)t2.innerHTML='<span style="color:#b45f06">⏳ Ya se está actualizando (otra persona o el automático). Probá de nuevo en 1 minuto.</span>';return;}
    if(t2)t2.innerHTML='<span style="color:#1b8a3a">✅ '+(d.reciente?'Ya estaba actualizado ('+actHace(ACT_ULT)+')':'Actualizado recién')+'.</span> Si abrís un perfil, ya ves lo nuevo.';
-   pedir('lista',{},function(l){LISTA=l;},function(){});cargarNuevos();},
+   pedir('lista',{},function(l){LISTA=l;},function(){});cargarNuevos();actVer();},
   function(e){fin();if(falla(e))return;var t3=el('actTxt');if(t3)t3.innerHTML='<span class="err">⚠️ '+esc(String(e.message||e))+'</span>';});}
+// 🎯 Puntual (3v): después de un cambio de grupo, salida o justificativo, el CSA refresca SOLO las listas de ese grupo / alumno (en segundo plano, sin avisos)
+function refrescoPuntual(p){setTimeout(function(){pedir('actualizar',p,function(){pedir('lista',{},function(l){LISTA=l;},function(){});},function(){},{sinCola:true});},1500);}
+// 📝 Actualizar notas (3v): pantalla del PDF de notas; lee solo las planillas de notas
+var NOT_BUS=false;
+function actualizarNotas(){if(NOT_BUS)return;NOT_BUS=true;var b=el('nAct'),t=el('nActT');
+ if(b){b.disabled=true;b.textContent='⏳ Actualizando notas…';}if(t)t.textContent='Lee solo las planillas de notas. Puede tardar 1 o 2 minutos.';
+ function fin(){NOT_BUS=false;var b2=el('nAct');if(b2){b2.disabled=false;b2.textContent='📝 Actualizar notas';}}
+ pedir('actNotas',{},function(d){
+   if(d.ocupado){fin();var t1=el('nActT');if(t1)t1.innerHTML='<span style="color:#b45f06">⏳ Se está actualizando otra cosa. Probá de nuevo en 1 minuto.</span>';return;}
+   pedir('notasDatos',{},function(n){fin();var p0=el('nP')?el('nP').value:'0',g0=el('nG')?el('nG').value:'0';PN=n;if(!el('nP'))return;
+     el('nP').innerHTML=PN.map(function(p,i){return '<option value="'+i+'">'+esc(p.nombre)+'</option>';}).join('');
+     el('nP').value=PN[p0]?p0:'0';nGrupos();if(el('nG').options[g0])el('nG').value=g0;nExs();
+     var t2=el('nActT');if(t2)t2.innerHTML='<span style="color:#1b8a3a">✅ Notas actualizadas.</span>';},
+    function(e){fin();if(falla(e))return;var t3=el('nActT');if(t3)t3.innerHTML='<span class="err">⚠️ '+esc(String(e.message||e))+'</span>';});},
+  function(e){fin();if(falla(e))return;var t3=el('nActT');if(t3)t3.innerHTML='<span class="err">⚠️ '+esc(String(e.message||e))+'</span>';});}
+// 🔄 Actualizar este grupo (3v): pantalla de resumen de grupo
+var GRP_BUS=false;
+function actGrupo(){if(GRP_BUS||!GRP_G)return;GRP_BUS=true;var b=el('bActG'),t=el('actGT'),g=GRP_G;
+ if(b){b.disabled=true;b.textContent='⏳ Actualizando…';}if(t)t.textContent='Puede tardar 1 o 2 minutos.';
+ function fin(){GRP_BUS=false;var b2=el('bActG');if(b2){b2.disabled=false;b2.textContent='🔄 Actualizar este grupo';}}
+ pedir('actualizar',{grupos:g},function(d){fin();var t2=el('actGT');
+   if(d.ocupado){if(t2)t2.innerHTML='<span style="color:#b45f06">⏳ Ya se está actualizando. Probá en 1 minuto.</span>';return;}
+   if(t2)t2.innerHTML='<span style="color:#1b8a3a">✅ Listo.</span>';if(el('lg')&&el('lg').value===g)verGrupo();},
+  function(e){fin();if(falla(e))return;var t3=el('actGT');if(t3)t3.innerHTML='<span class="err">⚠️ '+esc(String(e.message||e))+'</span>';});}
 // 🆕 nombres que un profe escribió en una lista y no están en Administración (los resuelve la secretaría)
 var NUEVOS=null,NUEVOS_AB=false;
 function cargarNuevos(){pedir('nuevos',{},function(d){NUEVOS=d.lista||[];pintarNuevos();},function(){});}
@@ -519,7 +551,7 @@ function pintarPerfil(D){var a=D.a,id=a['ID'];msg('');
   '<label>Comentario del encargado <span class="ayuda">(opcional)</span></label>'+
   '<textarea id="com" rows="3" placeholder="Comentario del encargado (opcional)"></textarea>'+
   '<button class="btn" id="bInf" onclick="informe(\''+esc(id)+'\')">📄 Generar PDF</button><div id="resInf" style="margin-top:10px"></div></div>';
- h+='<div class="vacio" style="text-align:center;font-size:12px">Datos del CSA · se actualizan cada hora.</div>';
+ h+='<div class="vacio" style="text-align:center;font-size:12px">Datos del CSA · se actualizan cada hora de 8 a 19 h.</div>';
  el('app').innerHTML=h;window.scrollTo(0,0);}
 function irInforme(){var c=el('cInf');if(c){c.scrollIntoView({behavior:'smooth'});el('com').focus();}}
 function informe(id){var b=el('bInf'),r=el('resInf');b.disabled=true;b.textContent='Generando… (unos segundos)';r.innerHTML='';
@@ -573,7 +605,7 @@ function pintarAlertas(){if(!ALR)return;var L0=ALR.alertas.filter(alrEnRango),R=
   '<div class="fila2" style="margin-top:8px"><div><label>Desde</label><input type="date" value="'+R[0]+'" onchange="ALR_D=this.value;pintarAlertas()"></div>'+
   '<div><label>Hasta</label><input type="date" value="'+R[1]+'" onchange="ALR_H=this.value;pintarAlertas()"></div></div>'+
   '<div class="ayuda" style="margin-top:6px">Por defecto, los últimos 7 días. <b>🔴 Pendientes</b> = nadie la abrió todavía. <b>📵 Esperando respuesta</b> = ya se contactó y falta la respuesta (si el alumno falta otra vez, vuelve a pendientes). '+
-  '<b>⏸️ Pospuestas</b> = vuelven solas a los 3 días. <b>Atrasada</b> = pendiente hace más de '+(ALR.horas||48)+' h. Las de faltas seguidas se cierran solas cuando el alumno vuelve. <b>Asistencia baja</b> se revisa cada 2 semanas desde que empieza el grupo. <b>Ambos</b> = el mismo alumno con las dos alertas (una sola tarjeta).</div>'+
+  '<b>⏸️ Pospuestas</b> = vuelven solas a los 3 días. <b>Atrasada</b> = pendiente hace más de '+(ALR.horas||48)+' h. Las de faltas seguidas <b>no se cierran solas</b>: quedan hasta que toques <b>Ya volvió</b>. <b>Asistencia baja</b> se revisa cada 2 semanas desde que empieza el grupo. <b>Ambos</b> = el mismo alumno con las dos alertas (una sola tarjeta).</div>'+
   '<div style="overflow-x:auto;margin-top:8px"><table><tr><th>ENCARGADO</th><th>PENDIENTES</th><th>ATRASADAS</th></tr>'+
   Object.keys(porEnc).sort(function(a,b){return porEnc[b].p-porEnc[a].p;}).map(function(k){return '<tr><td>'+esc(k)+'</td><td>'+porEnc[k].p+'</td><td class="'+(porEnc[k].a?'r':'')+'">'+(porEnc[k].a||'–')+'</td></tr>';}).join('')+'</table></div>'+
   '<div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">'+tipos.map(function(t){return chip(t[0],t[1],ALR_T===t[0],"ALR_T='"+t[0]+"';guardado('gaussAlrTipo',ALR_T);pintarAlertas()");}).join('')+'</div>'+
@@ -724,6 +756,7 @@ function pintarGrupoCSA(){var D=GRP_D,g=GRP_G,t=el('lgT');if(!D||!t)return;var n
  var filas=D.filas.slice().sort(function(a,b){var sa=/sali/i.test(a.estado)?1:0,sb=/sali/i.test(b.estado)?1:0;return sa-sb||cmp(a,b)||a.nombre.localeCompare(b.nombre,'es');});
  var pc=function(v){return v===''||v===undefined||v===null?'–':v+'%';};
  t.innerHTML='<div class="card"><h2>'+esc(g)+' · '+D.filas.length+' alumnos</h2><div class="sub">🔴 '+n.r+' · 🟡 '+n.y+' · 🟢 '+n.g+' — tocá un alumno para ver su perfil</div>'+
+  '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="mini" id="bActG" style="background:#00838f;color:#fff" onclick="actGrupo()">🔄 Actualizar este grupo</button><span class="ayuda" id="actGT"></span></div>'+
   '<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="ayuda">Ordenar por:</span>'+GRP_OPC.map(function(o){
    return '<button class="mini" style="'+(GRP_ORD===o[0]?'background:#1f4e79;color:#fff':'background:#e8eef6;color:#1f4e79')+'" onclick="ordGrupo(\''+o[0]+'\')">'+o[1]+'</button>';}).join('')+'</div>'+
   '<div style="overflow-x:auto;margin-top:8px"><table><tr><th></th><th>ALUMNO</th><th>15 DÍAS</th><th>30 DÍAS</th><th>FALTAS SEMANA</th><th>PROM. EXÁMENES</th><th>DEUDA</th></tr>'+
@@ -761,6 +794,7 @@ function lkVer(todas){var g=val('lkG'),r=el('lkR');if(!g){r.innerHTML='<div clas
 var PN=null;
 function pdfNotas(){var seguir=function(){
  pantalla('<div class="card"><h2>🖨️ PDF de notas de un grupo</h2>'+
+  '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><button class="btn" id="nAct" style="width:auto;margin:0;padding:8px 14px;background:#00838f" onclick="actualizarNotas()">📝 Actualizar notas</button><span class="ayuda" id="nActT" style="flex:1;min-width:150px">Si los profes cargaron notas hace poco, tocá acá antes de generar el PDF.</span></div>'+
   '<label>Planilla</label><select id="nP" onchange="nGrupos()">'+PN.map(function(p,i){return '<option value="'+i+'">'+esc(p.nombre)+'</option>';}).join('')+'</select>'+
   '<label>Grupo</label><select id="nG" onchange="nExs()"></select>'+
   '<label>¿Qué exámenes?</label><select id="nM" onchange="nExs()"><option value="uno">Solo un examen</option><option value="elegir">Elegir exámenes manualmente</option><option value="todos">Todos los exámenes del grupo</option></select>'+
@@ -820,7 +854,7 @@ function guardarJus(){var a=PICK,m=el('jMsg');
  var b=el('jB');b.disabled=true;b.textContent='Guardando…';ACTUAL=a;
  pedir('justificativo',{id:a[1],desde:el('jD').value,dT:el('jDT').value,hasta:el('jH').value,hT:el('jHT').value,motivo:el('jM').value,
    quien:el('jQ').value,aquien:el('jA').value,comp:el('jC').value},function(r){
-   hecho('Justificativo de '+esc(r.nombre)+' guardado.<br><span style="font-weight:normal;font-size:15px">Las faltas de esos días pasan a "Justificado" en la próxima actualización del CSA (cada hora).</span>',otroBoton('🩺 Cargar otro','justificativo'));},
+   refrescoPuntual({alumnos:a[1]});hecho('Justificativo de '+esc(r.nombre)+' guardado.<br><span style="font-weight:normal;font-size:15px">Las faltas de esos días pasan a "Justificado" en 1 o 2 minutos (el CSA refresca solo las listas de ese grupo).</span>',otroBoton('🩺 Cargar otro','justificativo'));},
   function(e){b.disabled=false;b.textContent='🩺 Guardar justificativo';falla(e,'jMsg');});}
 
 // ---------- 📝 OBSERVACIÓN ----------
@@ -869,7 +903,7 @@ function cambiarGrupo(id){conFI(function(){abrir('¿Qué alumno cambia de grupo?
   '<label>Pasa a <span class="req">*</span></label><select id="cgG"><option value=""></option>'+
   Object.keys(mods).map(function(m){return '<optgroup label="'+esc(m)+'">'+mods[m].map(function(g){return '<option value="'+esc(g.cod)+'">'+esc(g.nombre)+'</option>';}).join('')+'</optgroup>';}).join('')+'</select>'+
   '<label>Desde el día <span class="req">*</span></label><input type="date" id="cgF" value="" required><div class="ayuda">Obligatoria: elegí el día del cambio.</div>'+
-  '<div class="ayuda" style="margin-top:8px">Se cierra la inscripción de antes ese día y se crea la nueva. La cuota la revisa secretaría (le llega un aviso). En el CSA se ve en la próxima actualización.</div>'+
+  '<div class="ayuda" style="margin-top:8px">Se cierra la inscripción de antes ese día y se crea la nueva. La cuota la revisa secretaría (le llega un aviso). En el CSA se ve en 1 o 2 minutos (se refrescan solas las listas de ese grupo). Si no, en la próxima actualización.</div>'+
   '<button class="btn" id="cgB" onclick="guardarCambio()">🔄 Cambiar de grupo</button><div id="cgM"></div></div>';},id);});}
 function guardarCambio(){var a=PICK,g=el('cgG').value,m=el('cgM');
  if(!g){m.innerHTML='<div class="err">Elegí el grupo nuevo.</div>';return;}
@@ -877,7 +911,7 @@ function guardarCambio(){var a=PICK,g=el('cgG').value,m=el('cgM');
  var gn=FI.grupos.filter(function(x){return x.cod===g;})[0];
  if(!confirm('¿Pasar a '+nombreDe(a)+'\nde '+(a[2]||'?')+' a '+gn.nombre+'\ndesde el '+fecha(el('cgF').value)+'?'))return;
  var b=el('cgB');b.disabled=true;b.textContent='Guardando…';ACTUAL=a;
- pedirAdm('cambioGrupo',{id:a[1],grupo:g,fecha:el('cgF').value,quien:quienSoy()},function(r){a[2]=r.grupo;
+ var gViejo=a[2];pedirAdm('cambioGrupo',{id:a[1],grupo:g,fecha:el('cgF').value,quien:quienSoy()},function(r){a[2]=r.grupo;refrescoPuntual({alumnos:a[1],grupos:[gViejo,r.grupo].filter(function(x){return x;}).join(',')});
    hecho(esc(r.nombre)+' pasó a '+esc(r.grupo)+'.<br><span style="font-weight:normal;font-size:15px">Sumalo al grupo de WhatsApp nuevo.</span>',otroBoton('🔄 Cambiar a otro alumno','cambiarGrupo'));},
   function(e){b.disabled=false;b.textContent='🔄 Cambiar de grupo';falla(e,'cgM');});}
 
@@ -897,7 +931,7 @@ function guardarBaja(){var a=PICK,m=el('bMsg');
  if(!el('bA').value){m.innerHTML='<div class="err">Falta cuándo avisó.</div>';return;}
  if(!confirm('¿Registrar que '+nombreDe(a)+' ('+(a[2]||'')+') salió?\n\nAvisó el '+fecha(el('bA').value)+(el('bF').value?'\nVino por última vez el '+fecha(el('bF').value):'')))return;
  var b=el('bB');b.disabled=true;b.textContent='Guardando…';ACTUAL=a;
- pedirAdm('baja',{id:a[1],fecha:el('bF').value,ultima:el('bF').value,aviso:el('bA').value,motivo:el('bM').value,obs:el('bO').value,quien:quienSoy()},function(r){a[3]='Salió';
+ pedirAdm('baja',{id:a[1],fecha:el('bF').value,ultima:el('bF').value,aviso:el('bA').value,motivo:el('bM').value,obs:el('bO').value,quien:quienSoy()},function(r){a[3]='Salió';refrescoPuntual({alumnos:a[1],grupos:r.grupo||a[2]||''});
    hecho(esc(r.nombre)+' salió de '+esc(r.grupo)+' desde el '+esc(r.fecha)+'.<br><span style="font-weight:normal;font-size:15px">Acordate de sacarlo del grupo de WhatsApp.</span>',otroBoton('🚪 Registrar otra salida','baja'));},
   function(e){b.disabled=false;b.textContent='🚪 Confirmar salida';falla(e,'bMsg');});}
 
@@ -1007,5 +1041,5 @@ function gbPintar(filtro){
  var inp=document.getElementById('gbF');if(inp&&filtro){inp.focus();try{inp.setSelectionRange(filtro.length,filtro.length);}catch(e){}}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',gbInit);else gbInit();
 
-</script><div id="verTxt" style="text-align:center;color:#999;font-size:12px;padding:14px 0 24px">Panel CSA 3u</div>
+</script><div id="verTxt" style="text-align:center;color:#999;font-size:12px;padding:14px 0 24px">Panel CSA 3v</div>
 </body></html>
