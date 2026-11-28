@@ -70,6 +70,11 @@ var API_CSA='https://script.google.com/macros/s/AKfycbxkJKfreWnlk8OZjS18maXcKNO4
 var API_ADM='https://script.google.com/macros/s/AKfycbzPNqOlPMgP1lme__szBCxU4kzz7fSJ3PxLxUZu_CcywI5ftsESe6e7hL63z1Xp7M6U/exec';
 
 var PIN='';try{PIN=localStorage.getItem('gaussPinCSA')||localStorage.getItem('gaussPin')||'';}catch(e){}
+// 🗂️ 3w: al tocar un nombre en una lista (alertas, exámenes, resumen de grupo…) el perfil se abre en una pestaña NUEVA; la lista queda donde estaba
+var SOLO_ID='';try{SOLO_ID=new URLSearchParams(location.search).get('perfil')||'';}catch(e){}
+function perfilTab(id){var w=null;try{w=window.open(location.pathname+'?perfil='+encodeURIComponent(id),'_blank');}catch(e){}if(!w)perfil(id);}
+function volverBtn(){if(SOLO_ID){window.close();setTimeout(function(){SOLO_ID='';inicio();},400);return;}inicio();}
+(function(){if(SOLO_ID){var b=document.getElementById('volver');if(b){b.textContent='✖ Cerrar pestaña';b.onclick=volverBtn;}}})();
 var LISTA=[],FC=null,FI=null,FB=null,PICK=null,PICK_CB=null,ACTUAL=null;
 // ⚡ Supabase: copia rápida (solo lectura). Si falla o no está, se usa la planilla como siempre.
 var SB_URL='https://heycvwxaewjbwbusddqg.supabase.co',SB_KEY='sb_publishable_MpClcQrbgiAtqcsaa5js3w_XCYqHztI';
@@ -154,7 +159,7 @@ function pedirPin(m){el('volver').style.display='none';msg('');
 function entrar(){PIN=el('pin').value.trim();guardado('gaussPinCSA',PIN);cargar();}
 
 function cargar(){el('app').innerHTML='';msg('Cargando alumnos…');
- function listo(){inicio();cargarGruposActivos();cargarAlertas();cargarCal();cargarExamenes();cargarNuevos();var pl=function(){pedir('formCSA',{},function(d){FC=d;},function(){});};
+ function listo(){if(SOLO_ID){perfil(SOLO_ID);return;}inicio();cargarGruposActivos();cargarAlertas();cargarCal();cargarExamenes();cargarNuevos();var pl=function(){pedir('formCSA',{},function(d){FC=d;},function(){});};
   sbLeer('csaForm','todo',function(d){if(d.hoy){var x=new Date();d.hoy=new Date(x.getTime()-x.getTimezoneOffset()*60000).toISOString().slice(0,10);}FC=d;pl();},pl);}
  sbLeer('csaLista','todo',function(l){LISTA=l;listo();
    pedir('lista',{},function(l2){LISTA=l2;},function(e){if(String(e.message||'').indexOf('PIN:')>=0)falla(e);});},
@@ -429,7 +434,7 @@ function pintarExa(){if(!EXA)return;var L=EXA.alertas.filter(exaEnRango),R=exaRa
  if(!l.length)h+='<div class="card"><div class="vacio">✓ Nadie faltó a un examen (con este filtro).</div></div>';
  l.forEach(function(x,i){var k='ex'+i,ab=!!EXA_AB[x.clave];
   h+='<div class="card'+(x.atrasada?' r':'')+'" style="'+(x.justificado?'opacity:.75;background:#f3f5f9':'')+'"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div>'+
-   '<b style="font-size:16px'+(x.id?';cursor:pointer;text-decoration:underline':'')+'"'+(x.id?' onclick="perfil(\''+esc(x.id)+'\')"':'')+'>'+esc(x.alumno)+'</b>'+
+   '<b style="font-size:16px'+(x.id?';cursor:pointer;text-decoration:underline':'')+'"'+(x.id?' onclick="perfilTab(\''+esc(x.id)+'\')"':'')+'>'+esc(x.alumno)+'</b>'+
    '<div class="sub">'+esc(x.grupo)+(x.enc?' · encargado: '+esc(x.enc):'')+'</div></div>'+
    '<div>'+(x.justificado?'<span style="background:#2e7d32;color:#fff;border-radius:10px;padding:3px 9px;font-size:12px">🩺 justificado</span>':'<span style="background:#6a1b9a;color:#fff;border-radius:10px;padding:3px 9px;font-size:12px">No vino a rendir</span>')+
    (x.atrasada?' <span style="background:#7f0000;color:#fff;border-radius:10px;padding:3px 9px;font-size:12px">⚠️ atrasada</span>':'')+'</div></div>'+
@@ -622,7 +627,7 @@ function pintarAlertas(){if(!ALR)return;var L0=ALR.alertas.filter(alrEnRango),R=
    :es==='posp'?'<span class="badge" style="background:#455a64;color:#fff;border-radius:10px;padding:3px 9px;font-size:12px">⏸️ pospuesta hasta el '+esc(x.pospHasta)+'</span>'
    :(x.volvioAFaltar?'<span class="badge" style="background:#e65100;color:#fff;border-radius:10px;padding:3px 9px;font-size:12px">🔁 volvió a faltar</span>':'');
   h+='<div class="card'+(x.atrasada?' r':'')+'" id="'+k+'" style="'+(es==='posp'?'opacity:.8;background:#f3f5f7':es==='esp'?'background:#fbf7f4':'')+'"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div>'+
-   '<b style="font-size:16px'+(x.id?';cursor:pointer;text-decoration:underline':'')+'"'+(x.id?' onclick="perfil(\''+esc(x.id)+'\')"':'')+'>'+esc(x.alumno)+'</b>'+
+   '<b style="font-size:16px'+(x.id?';cursor:pointer;text-decoration:underline':'')+'"'+(x.id?' onclick="perfilTab(\''+esc(x.id)+'\')"':'')+'>'+esc(x.alumno)+'</b>'+
    '<div class="sub">'+esc(x.grupo)+(x.enc?' · encargado: '+esc(x.enc):'')+' · '+esc(x.fecha)+'</div></div>'+
    '<div><span class="badge" style="background:#c0392b;color:#fff;border-radius:10px;padding:3px 9px;font-size:12px">'+esc(x.tipo==='Ambos'?'Faltas seguidas + asistencia baja':x.tipo)+(x.n?' · '+x.n+' seguidas':'')+(x.pct!==null&&x.pct!==undefined&&x.tipo!=='Faltas seguidas'?' · '+x.pct+'%':'')+'</span>'+
    (badgeE?' '+badgeE:'')+(x.atrasada?' <span class="badge" style="background:#7f0000;color:#fff;border-radius:10px;padding:3px 9px;font-size:12px">⚠️ atrasada</span>':'')+'</div></div>'+
@@ -761,7 +766,7 @@ function pintarGrupoCSA(){var D=GRP_D,g=GRP_G,t=el('lgT');if(!D||!t)return;var n
    return '<button class="mini" style="'+(GRP_ORD===o[0]?'background:#1f4e79;color:#fff':'background:#e8eef6;color:#1f4e79')+'" onclick="ordGrupo(\''+o[0]+'\')">'+o[1]+'</button>';}).join('')+'</div>'+
   '<div style="overflow-x:auto;margin-top:8px"><table><tr><th></th><th>ALUMNO</th><th>15 DÍAS</th><th>30 DÍAS</th><th>FALTAS SEMANA</th><th>PROM. EXÁMENES</th><th>DEUDA</th></tr>'+
   filas.map(function(x){var sal=/sali/i.test(x.estado);
-   return '<tr class="clic'+(sal?' gris':'')+'" onclick="perfil(\''+esc(x.id)+'\')" title="'+esc(x.motivos)+'"><td>'+esc(x.sem)+'</td><td><b>'+esc(x.nombre)+'</b>'+(sal?' <small>(salió)</small>':'')+
+   return '<tr class="clic'+(sal?' gris':'')+'" onclick="perfilTab(\''+esc(x.id)+'\')" title="'+esc(x.motivos)+'"><td>'+esc(x.sem)+'</td><td><b>'+esc(x.nombre)+'</b>'+(sal?' <small>(salió)</small>':'')+
     (x.motivos?'<br><small style="color:#777">'+esc(x.motivos)+'</small>':'')+'</td>'+
     '<td class="'+pct(x.d15)+'">'+pc(x.d15)+'</td><td class="'+pct(x.d30)+'">'+pc(x.d30)+'</td>'+
     '<td class="'+(Number(x.faltas)>0?'r':'')+'">'+esc(x.faltas||0)+'</td>'+
@@ -973,7 +978,7 @@ function csContactos(l){var M={},out=[];(l||[]).forEach(function(x){var k=[x.id,
   var y={};for(var z in x)y[z]=x[z];y.res=/^Resuelta/.test(x.aquien);M[k]=y;out.push(y);});
  out.forEach(function(x){if(x.res&&!/^Resuelta/.test(x.aquien))x.aquien+=' ✔';else if(/^Resuelta/.test(x.aquien))x.aquien='✔ Resuelta';});return out;}
 function csSecciones(){var R=csOrdenar(CS_ULT),q=sa(CS_Q.trim()),pal=q?q.split(/\s+/):[];
- var al=function(x){return x.id&&alumno(x.id)?'<span class="cs-al" onclick="perfil(\''+esc(x.id)+'\')">'+esc(x.alumno)+'</span>':esc(x.alumno);};
+ var al=function(x){return x.id&&alumno(x.id)?'<span class="cs-al" onclick="perfilTab(\''+esc(x.id)+'\')">'+esc(x.alumno)+'</span>':esc(x.alumno);};
  var ok=function(x){if(!pal.length)return true;var t=sa((x.alumno||'')+' '+(x.id||''));if(pal.every(function(w){return t.indexOf(w)>=0;}))return true;var a=x.id&&alumno(x.id);return !!(a&&numBusca(CS_Q,a[5]));};
  var sec=function(k,tit,enc,lista,fila){var l=lista.filter(ok),n=CS_LIM[k],vis=pal.length?l:l.slice(0,n);
   var h=csTabla(tit,enc,vis.map(fila));h=h.replace('<span class="ayuda">('+vis.length+')</span>','<span class="ayuda">('+l.length+')</span>');
@@ -1041,5 +1046,5 @@ function gbPintar(filtro){
  var inp=document.getElementById('gbF');if(inp&&filtro){inp.focus();try{inp.setSelectionRange(filtro.length,filtro.length);}catch(e){}}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',gbInit);else gbInit();
 
-</script><div id="verTxt" style="text-align:center;color:#999;font-size:12px;padding:14px 0 24px">Panel CSA 3v</div>
+</script><div id="verTxt" style="text-align:center;color:#999;font-size:12px;padding:14px 0 24px">Panel CSA 3w</div>
 </body></html>
